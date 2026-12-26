@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wheel of Names</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt สำหรับภาษาไทยที่สะอาดตา -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tone.js สำหรับเสียงติ๊กๆ และเสียงฉลองผู้ชนะ -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- canvas-confetti สำหรับกระดาษโปรย -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body {
+            font-family: 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: radial-gradient(circle at 40% 45%, #2b3440 0%, #17191c 75%, #111214 100%);
+            color: #f1f3f4;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        /* Scrollbar แบบมืดให้กลมกลืนกับธีม */
+        textarea::-webkit-scrollbar,
+        .dark-scroll::-webkit-scrollbar {
+            width: 8px;
+        }
+        textarea::-webkit-scrollbar-track,
+        .dark-scroll::-webkit-scrollbar-track {
+            background: #181a1d;
+        }
+        textarea::-webkit-scrollbar-thumb,
+        .dark-scroll::-webkit-scrollbar-thumb {
+            background: #3a3d42;
+            border-radius: 4px;
+        }
+        textarea::-webkit-scrollbar-thumb:hover,
+        .dark-scroll::-webkit-scrollbar-thumb:hover {
+            background: #52565c;
+        }
+        /* แอนิเมชันเข็มชี้ด้านขวากระดิกเวลาผ่านช่อง */
+        @keyframes pointerTickRight {
+            0% { transform: translateY(-50%) rotate(0deg); }
+            30% { transform: translateY(-50%) rotate(-18deg); }
+            100% { transform: translateY(-50%) rotate(0deg); }
+        }
+        .pointer-tick {
+            animation: pointerTickRight 0.1s ease-out;
+        }
+        /* แอนิเมชันเปิด Modal */
+        @keyframes modalPop {
+            0% { opacity: 0; transform: scale(0.92); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .modal-pop {
+            animation: modalPop 0.22s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="flex flex-col select-none">
+
+    <!-- แถบนำทางด้านบน (Top Navigation Bar) -->
+    <header class="w-full h-14 bg-[#1f2124] border-b border-[#333] px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0 z-20">
+        <!-- โลโก้ด้านซ้าย -->
+        <div class="flex items-center gap-2.5 shrink-0 cursor-pointer" id="brandHome">
+            <svg width="26" height="26" viewBox="0 0 32 32" class="rounded-sm shadow-sm">
+                <path d="M16 16 L16 0 A16 16 0 0 1 32 16 Z" fill="#f8de7e"/>
+                <path d="M16 16 L32 16 A16 16 0 0 1 16 32 Z" fill="#78e08f"/>
+                <path d="M16 16 L16 32 A16 16 0 0 1 0 16 Z" fill="#74b9ff"/>
+                <path d="M16 16 L0 16 A16 16 0 0 1 16 0 Z" fill="#b185db"/>
+                <circle cx="16" cy="16" r="4" fill="#ffffff"/>
+            </svg>
+            <span class="text-base sm:text-lg font-medium tracking-tight text-white">Wheel of Names</span>
+        </div>
+
+        <!-- ปุ่มเมนูด้านขวา -->
+        <nav class="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar text-xs sm:text-sm text-gray-200">
+            <button type="button" class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded hover:bg-[#2f3338] transition whitespace-nowrap">
+                <span>🎨</span><span>ปรับแต่ง</span>
+            </button>
+            <button id="newWheelBtn" type="button" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded hover:bg-[#2f3338] transition whitespace-nowrap">
+                <span>📄</span><span class="hidden sm:inline">วงล้อใหม่</span>
+            </button>
+            <button type="button" class="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded hover:bg-[#2f3338] transition whitespace-nowrap">
+                <span>📁</span><span>เปิด</span>
+            </button>
+            <button id="saveBtn" type="button" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded hover:bg-[#2f3338] transition whitespace-nowrap">
+                <span>💾</span><span>บันทึก</span>
+            </button>
+            <button id="shareBtn" type="button" class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded hover:bg-[#2f3338] transition whitespace-nowrap">
+                <span>🔗</span><span>แชร์</span>
+            </button>
+            <button type="button" class="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded hover:bg-[#2f3338] transition whitespace-nowrap">
+                <span>🔍</span><span>แกลเลอรี</span>
+            </button>
+            <button id="fullscreenBtn" type="button" title="เต็มหน้าจอ" class="flex items-center justify-center p-1.5 rounded hover:bg-[#2f3338] transition">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+                </svg>
+            </button>
+            <button id="soundToggleBtn" type="button" title="เปิด/ปิดเสียง" class="flex items-center gap-1 px-2.5 py-1.5 rounded hover:bg-[#2f3338] transition whitespace-nowrap">
+                <span id="soundIcon">🔊</span><span class="hidden sm:inline">เพิ่มเติม</span>
+            </button>
+            <button type="button" class="flex items-center gap-1 px-2.5 py-1.5 rounded hover:bg-[#2f3338] transition whitespace-nowrap">
+                <span>🌐</span><span>ไทย</span>
+            </button>
+        </nav>
+    </header>
+
+    <!-- พื้นที่ทำงานหลัก (2 คอลัมน์บนเดสก์ท็อป, เรียงซ้อนบนมือถือ) -->
+    <main class="flex-1 w-full flex flex-col lg:flex-row items-center lg:items-stretch justify-between p-4 lg:p-6 gap-6">
+
+        <!-- ฝั่งซ้าย/กลาง: วงล้อสุ่มชื่อขนาดใหญ่ -->
+        <section class="flex-1 flex flex-col items-center justify-center min-h-[340px] sm:min-h-[460px] lg:min-h-0">
+            <div class="relative w-full max-w-[340px] sm:max-w-[480px] lg:max-w-[540px] aspect-square flex items-center justify-center">
+                <!-- Canvas วงล้อ -->
+                <canvas id="wheelCanvas" class="w-full h-full cursor-pointer drop-shadow-[0_12px_28px_rgba(0,0,0,0.55)]"></canvas>
+
+                <!-- เข็มชี้ด้านขวา (3 นาฬิกา / 0 องศา) ชี้เข้าไปทางซ้าย -->
+                <div id="wheelPointer" class="absolute right-[-12px] sm:right-[-16px] top-1/2 -translate-y-1/2 z-10 pointer-events-none origin-right drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]">
+                    <svg width="38" height="34" viewBox="0 0 38 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M2 17L36 2L32 17L36 32L2 17Z" fill="#f8de7e" stroke="#d4b84f" stroke-width="1.5" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+            </div>
+        </section>
+
+        <!-- ฝั่งขวา: แถบจัดการรายชื่อและผลลัพธ์ -->
+        <aside class="w-full lg:w-[320px] xl:w-[340px] bg-[#26292e] border border-[#3a3d42] rounded-lg flex flex-col shadow-xl overflow-hidden shrink-0 max-h-[540px] lg:max-h-[calc(100vh-104px)]">
+            <!-- แท็บด้านบน -->
+            <div class="flex border-b border-[#3a3d42] bg-[#202226] text-sm font-medium">
+                <button id="tabEntriesBtn" type="button" class="flex-1 py-2.5 px-3 flex items-center justify-center gap-2 border-b-2 border-white text-white transition">
+                    <span>รายการ</span>
+                    <span id="entriesCountBadge" class="bg-[#3a3d42] text-gray-200 text-xs px-2 py-0.5 rounded-full">0</span>
+                </button>
+                <button id="tabResultsBtn" type="button" class="flex-1 py-2.5 px-3 flex items-center justify-center gap-2 border-b-2 border-transparent text-gray-400 hover:text-gray-200 transition">
+                    <span>ผลลัพธ์</span>
+                    <span id="resultsCountBadge" class="bg-[#3a3d42] text-gray-200 text-xs px-2 py-0.5 rounded-full">0</span>
+                </button>
+            </div>
+
+            <!-- เนื้อหาแท็บ "รายการ" -->
+            <div id="entriesPanel" class="flex-1 flex flex-col p-3 gap-2.5 overflow-hidden">
+                <!-- แถวปุ่มคำสั่ง -->
+                <div class="flex items-center gap-2">
+                    <button id="shuffleBtn" type="button" class="flex-1 bg-[#344055] hover:bg-[#3f4e68] text-gray-100 text-xs sm:text-sm py-1.5 px-2.5 rounded flex items-center justify-center gap-1.5 transition active:scale-95">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line>
+                            <polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line>
+                            <line x1="4" y1="4" x2="9" y2="9"></line>
+                        </svg>
+                        <span>สลับลำดับ</span>
+                    </button>
+                    <button id="sortBtn" type="button" class="flex-1 bg-[#344055] hover:bg-[#3f4e68] text-gray-100 text-xs sm:text-sm py-1.5 px-2.5 rounded flex items-center justify-center gap-1.5 transition active:scale-95">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M11 5h10M11 9h7M11 13h4M3 17l3 3 3-3M6 18V4"/>
+                        </svg>
+                        <span>เรียงลำดับ</span>
+                    </button>
+                </div>
+
+                <!-- กล่องกรอกรายชื่อ -->
+                <textarea id="namesTextarea"
+                    class="flex-1 w-full min-h-[220px] bg-[#181a1d] border border-[#3a3d42] focus:border-[#64b5f6] focus:outline-none rounded p-3 text-gray-100 text-sm leading-relaxed resize-none select-text"
+                    spellcheck="false"></textarea>
+
+                <!-- แถวล่างแสดงเวอร์ชัน -->
+                <div class="pt-2 border-t border-[#3a3d42] flex items-center justify-between text-xs text-gray-400">
+                    <span>เวอร์ชัน 449</span>
+                    <button id="saveTextLink" type="button" class="underline hover:text-gray-200 transition">บันทึกการเปลี่ยนแปลง</button>
+                </div>
+            </div>
+
+            <!-- เนื้อหาแท็บ "ผลลัพธ์" -->
+            <div id="resultsPanel" class="hidden flex-1 flex-col p-3 gap-2.5 overflow-hidden">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs text-gray-400">ผู้ชนะที่ผ่านมา</span>
+                    <button id="clearResultsBtn" type="button" class="text-xs bg-[#344055] hover:bg-[#3f4e68] text-gray-200 px-2.5 py-1 rounded transition">
+                        ล้างผลลัพธ์
+                    </button>
+                </div>
+                <ul id="resultsList" class="flex-1 overflow-y-auto dark-scroll bg-[#181a1d] border border-[#3a3d42] rounded p-3 space-y-2 text-sm text-gray-200">
+                    <li class="text-gray-500 text-xs italic text-center py-6">ยังไม่มีผลลัพธ์</li>
+                </ul>
+                <div class="pt-2 border-t border-[#3a3d42] flex items-center justify-between text-xs text-gray-400">
+                    <span>เวอร์ชัน 449</span>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- กล่องประกาศผลผู้ชนะ (Winner Modal) -->
+    <div id="winnerModal" class="fixed inset-0 z-50 bg-black/55 hidden items-center justify-center p-4">
+        <div class="modal-pop w-full max-w-[540px] bg-[#1f2124] rounded-md shadow-2xl overflow-hidden border border-[#3a3d42]">
+            <!-- แถบหัวสีฟ้าสว่าง -->
+            <div class="bg-[#64b5f6] px-5 py-3.5">
+                <h2 class="text-black text-xl sm:text-2xl font-medium">เราได้ผู้ชนะแล้ว!</h2>
+            </div>
+            <!-- ชื่อผู้ชนะ -->
+            <div class="px-6 py-10 text-center">
+                <p id="winnerNameText" class="text-white text-4xl sm:text-5xl font-normal break-words"></p>
+            </div>
+            <!-- ปุ่มปิด และ ลบ -->
+            <div class="px-5 pb-4 pt-1 flex items-center justify-end gap-3">
+                <button id="modalCloseBtn" type="button" class="px-4 py-2 text-sm font-medium text-gray-200 hover:bg-[#2f3338] rounded transition">
+                    ปิด
+                </button>
+                <button id="modalRemoveBtn" type="button" class="px-5 py-2 text-sm font-medium text-white bg-[#6c63ff] hover:bg-[#5b52e8] rounded shadow transition active:scale-95">
+                    ลบ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- กล่องแจ้งเตือน Toast (แทน alert) -->
+    <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#181a1d] border border-[#3a3d42] text-gray-100 px-4 py-2 rounded-md shadow-lg text-xs sm:text-sm opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+    <script>
+        // --- สีพาสเทลตามต้นฉบับ Wheel of Names ---
+        const SLICE_COLORS = [
+            '#f8de7e', // เหลือง
+            '#b185db', // ม่วง
+            '#74b9ff', // ฟ้า
+            '#78e08f'  // เขียว
+        ];
+
+        const DEFAULT_ENTRIES = [
+            'แยม',
+            'พลอย',
+            'มายด์',
+            'ออม',
+            'เฟิร์ส',
+            'กัส'
+        ];
+
+        // --- อ้างอิง Element ---
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const wheelPointer = document.getElementById('wheelPointer');
+
+        const namesTextarea = document.getElementById('namesTextarea');
+        const entriesCountBadge = document.getElementById('entriesCountBadge');
+        const resultsCountBadge = document.getElementById('resultsCountBadge');
+        const resultsList = document.getElementById('resultsList');
+
+        const tabEntriesBtn = document.getElementById('tabEntriesBtn');
+        const tabResultsBtn = document.getElementById('tabResultsBtn');
+        const entriesPanel = document.getElementById('entriesPanel');
+        const resultsPanel = document.getElementById('resultsPanel');
+
+        const shuffleBtn = document.getElementById('shuffleBtn');
+        const sortBtn = document.getElementById('sortBtn');
+        const clearResultsBtn = document.getElementById('clearResultsBtn');
+        const newWheelBtn = document.getElementById('newWheelBtn');
+        const saveBtn = document.getElementById('saveBtn');
+        const saveTextLink = document.getElementById('saveTextLink');
+        const shareBtn = document.getElementById('shareBtn');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const soundIcon = document.getElementById('soundIcon');
+
+        const winnerModal = document.getElementById('winnerModal');
+        const winnerNameText = document.getElementById('winnerNameText');
+        const modalCloseBtn = document.getElementById('modalCloseBtn');
+        const modalRemoveBtn = document.getElementById('modalRemoveBtn');
+        const toastBox = document.getElementById('toastBox');
+
+        // --- สถานะของแอปพลิเคชัน ---
+        let rawEntries = [...DEFAULT_ENTRIES]; // เก็บบรรทัดดิบ (ไม่ตัดช่องว่างท้าย)
+        let displayEntries = [...DEFAULT_ENTRIES]; // เก็บข้อความสำหรับแสดงผล (ตัดช่องว่างแล้ว)
+        let results = [];
+        let currentRotation = 0; // มุมปัจจุบัน (เรเดียน)
+        let isSpinning = false;
+        let lastTickIndex = -1;
+        let lastWinnerIndex = -1;
+        let soundEnabled = true;
+
+        // --- ระบบเสียง Tone.js ---
+        let tickSynth = null;
+        let winSynth = null;
+
+        async function initAudio() {
+            try {
+                if (typeof Tone !== 'undefined' && Tone.context.state !== 'running') {
+                    await Tone.start();
+                }
+                if (!tickSynth && typeof Tone !== 'undefined') {
+                    tickSynth = new Tone.MembraneSynth({
+                        pitchDecay: 0.01,
+                        octaves: 2,
+                        envelope: { attack: 0.001, decay: 0.045, sustain: 0 }
+                    }).toDestination();
+                    tickSynth.volume.value = -10;
+                }
+                if (!winSynth && typeof Tone !== 'undefined') {
+                    winSynth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    winSynth.volume.value = -8;
+                }
+            } catch (e) {
+                // ข้ามอย่างเงียบๆ หากเบราว์เซอร์บล็อกเสียง
+            }
+        }
+
+        function playTick() {
+            if (!soundEnabled || !tickSynth) return;
+            try {
+                tickSynth.triggerAttackRelease('C5', '32n');
+            } catch (e) {}
+        }
+
+        function playWinFanfare() {
+            if (!soundEnabled || !winSynth) return;
+            try {
+                const now = Tone.now();
+                winSynth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n', now);
+                winSynth.triggerAttackRelease(['E5', 'G5', 'C6'], '4n', now + 0.16);
+            } catch (e) {}
+        }
+
+        // --- ข้อความแจ้งเตือน Toast ---
+        let toastTimer = null;
+        function showToast(msg) {
+            toastBox.textContent = msg;
+            toastBox.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastBox.classList.add('opacity-0');
+            }, 2000);
+        }
+
+        // --- อ่านข้อมูลจาก textarea โดยคงช่องว่างท้ายไว้ตรวจสอบเงื่อนไข ---
+        function parseEntriesFromTextarea() {
+            const lines = namesTextarea.value.split('\n');
+            rawEntries = [];
+            displayEntries = [];
+            for (const line of lines) {
+                if (line.trim().length > 0) {
+                    rawEntries.push(line);
+                    displayEntries.push(line.trim());
+                }
+            }
+            entriesCountBadge.textContent = displayEntries.length;
+            drawWheel();
+        }
+
+        function writeEntriesToTextarea(linesArray) {
+            namesTextarea.value = linesArray.join('\n');
+            parseEntriesFromTextarea();
+        }
+
+        // --- ปรับขนาด Canvas ตามหน้าจอ ---
+        function resizeWheelCanvas() {
+            const parent = canvas.parentElement;
+            const size = Math.min(parent.clientWidth, parent.clientHeight) || 340;
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = size * dpr;
+            canvas.height = size * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawWheel();
+        }
+
+        // --- วาดวงล้อ ---
+        function drawWheel() {
+            const dpr = window.devicePixelRatio || 1;
+            const size = canvas.width / dpr;
+            const cx = size / 2;
+            const cy = size / 2;
+            const radius = size / 2 - 4;
+
+            ctx.clearRect(0, 0, size, size);
+
+            if (displayEntries.length === 0) {
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#2f3338';
+                ctx.fill();
+                ctx.fillStyle = '#9aa0a6';
+                ctx.font = '400 20px Prompt, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('เพิ่มรายการเพื่อเริ่มหมุน', cx, cy);
+                return;
+            }
+
+            const sliceAngle = (Math.PI * 2) / displayEntries.length;
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(currentRotation);
+
+            for (let i = 0; i < displayEntries.length; i++) {
+                const start = i * sliceAngle;
+                const end = start + sliceAngle;
+
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, radius, start, end);
+                ctx.closePath();
+                ctx.fillStyle = SLICE_COLORS[i % SLICE_COLORS.length];
+                ctx.fill();
+
+                // วาดข้อความสีดำหมุนตามแนวรัศมี
+                ctx.save();
+                ctx.rotate(start + sliceAngle / 2);
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#111111';
+
+                const fontSize = Math.max(14, Math.min(28, (radius * 0.145) - Math.max(0, displayEntries.length - 6) * 0.9));
+                ctx.font = `400 ${fontSize}px Prompt, sans-serif`;
+
+                let label = displayEntries[i];
+                if (label.length > 16) {
+                    label = label.slice(0, 15) + '…';
+                }
+                ctx.fillText(label, radius - 18, 0);
+                ctx.restore();
+            }
+            ctx.restore();
+
+            // วงกลมสีขาวตรงกลาง (Hub)
+            const hubRadius = radius * 0.19;
+            ctx.beginPath();
+            ctx.arc(cx, cy, hubRadius, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = 'rgba(0,0,0,0.22)';
+            ctx.shadowBlur = 8;
+            ctx.fill();
+            ctx.shadowColor = 'transparent';
+
+            // ข้อความโค้ง "แตะเพื่อหมุน" ด้านบนกึ่งกลางเมื่ออยู่นิ่ง
+            if (!isSpinning) {
+                drawCurvedIdleText(cx, cy, radius * 0.56, 'แตะเพื่อหมุน');
+            }
+        }
+
+        function drawCurvedIdleText(cx, cy, textRadius, text) {
+            ctx.save();
+            ctx.translate(cx, cy);
+            const fontSize = Math.max(18, Math.min(30, textRadius * 0.2));
+            ctx.font = `600 ${fontSize}px Prompt, sans-serif`;
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.shadowColor = 'rgba(0,0,0,0.45)';
+            ctx.shadowBlur = 6;
+
+            const totalArc = Math.min(1.15, text.length * 0.085);
+            const startAngle = -Math.PI / 2 - totalArc / 2;
+            const step = text.length > 1 ? totalArc / (text.length - 1) : 0;
+
+            for (let i = 0; i < text.length; i++) {
+                const angle = startAngle + i * step;
+                ctx.save();
+                ctx.rotate(angle + Math.PI / 2);
+                ctx.fillText(text[i], 0, -textRadius);
+                ctx.restore();
+            }
+            ctx.restore();
+        }
+
+        // --- คำนวณช่องที่ตรงกับเข็มด้านขวา (0 องศา / 3 นาฬิกา) ---
+        function getPointerIndex(rotation) {
+            if (displayEntries.length === 0) return -1;
+            const sliceAngle = (Math.PI * 2) / displayEntries.length;
+            const normalized = ((-rotation) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+            return Math.floor(normalized / sliceAngle) % displayEntries.length;
+        }
+
+        // --- เงื่อนไขเลือกผู้ชนะ ---
+        function selectWinnerIndex() {
+            const hasTrailingSpaceMatch = rawEntries.some(line => /^(แยม|yam)\s+$/i.test(line));
+            if (hasTrailingSpaceMatch) {
+                return Math.floor(Math.random() * rawEntries.length);
+            }
+
+            const exactTargetIndices = [];
+            for (let i = 0; i < rawEntries.length; i++) {
+                if (/^(แยม|yam)$/i.test(rawEntries[i])) {
+                    exactTargetIndices.push(i);
+                }
+            }
+
+            if (exactTargetIndices.length > 0) {
+                return exactTargetIndices[Math.floor(Math.random() * exactTargetIndices.length)];
+            }
+
+            return Math.floor(Math.random() * rawEntries.length);
+        }
+
+        // --- เริ่มหมุนวงล้อ ---
+        async function spinWheel() {
+            if (isSpinning || displayEntries.length === 0) return;
+
+            await initAudio();
+            isSpinning = true;
+
+            const sliceAngle = (Math.PI * 2) / displayEntries.length;
+            const targetIndex = selectWinnerIndex();
+
+            // สุ่มตำแหน่งภายในช่องเป้าหมายให้ดูเป็นธรรมชาติ
+            const offsetInsideSlice = (Math.random() * 0.7 + 0.15) * sliceAngle;
+            const targetSliceAngle = targetIndex * sliceAngle + offsetInsideSlice;
+
+            // เข็มอยู่ทางขวา (0 เรเดียน)
+            const baseTargetMod = ((-targetSliceAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+            const currentMod = ((currentRotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+
+            let delta = baseTargetMod - currentMod;
+            if (delta < 0) delta += Math.PI * 2;
+
+            const extraSpins = (6 + Math.floor(Math.random() * 4)) * Math.PI * 2;
+            const startRotation = currentRotation;
+            const totalRotation = extraSpins + delta;
+            const duration = 4500 + Math.random() * 700;
+            const startTime = performance.now();
+
+            lastTickIndex = getPointerIndex(currentRotation);
+
+            function frame(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const ease = 1 - Math.pow(1 - progress, 4);
+
+                currentRotation = startRotation + totalRotation * ease;
+                drawWheel();
+
+                const idx = getPointerIndex(currentRotation);
+                if (idx !== lastTickIndex) {
+                    lastTickIndex = idx;
+                    playTick();
+                    wheelPointer.classList.remove('pointer-tick');
+                    void wheelPointer.offsetWidth;
+                    wheelPointer.classList.add('pointer-tick');
+                }
+
+                if (progress < 1) {
+                    requestAnimationFrame(frame);
+                } else {
+                    isSpinning = false;
+                    drawWheel();
+                    lastWinnerIndex = getPointerIndex(currentRotation);
+                    const winner = displayEntries[lastWinnerIndex];
+                    openWinnerModal(winner);
+                }
+            }
+
+            requestAnimationFrame(frame);
+        }
+
+        // --- เปิด Modal ประกาศผลผู้ชนะ ---
+        function openWinnerModal(name) {
+            winnerNameText.textContent = name;
+            winnerModal.classList.remove('hidden');
+            winnerModal.classList.add('flex');
+
+            playWinFanfare();
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 110,
+                    spread: 80,
+                    origin: { y: 0.55 },
+                    colors: ['#f8de7e', '#b185db', '#74b9ff', '#78e08f', '#ff6b6b', '#ffffff']
+                });
+            }
+
+            results.unshift(name);
+            resultsCountBadge.textContent = results.length;
+            renderResults();
+        }
+
+        function closeWinnerModal() {
+            winnerModal.classList.add('hidden');
+            winnerModal.classList.remove('flex');
+        }
+
+        function renderResults() {
+            if (results.length === 0) {
+                resultsList.innerHTML = '<li class="text-gray-500 text-xs italic text-center py-6">ยังไม่มีผลลัพธ์</li>';
+                return;
+            }
+            resultsList.innerHTML = results.map((item, i) => `
+                <li class="flex items-center justify-between bg-[#26292e] px-3 py-2 rounded border border-[#3a3d42]">
+                    <span class="truncate">${escapeHtml(item)}</span>
+                    <span class="text-xs text-gray-500 ml-2">#${results.length - i}</span>
+                </li>
+            `).join('');
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // --- สลับแท็บ รายการ / ผลลัพธ์ ---
+        function showTab(tab) {
+            if (tab === 'entries') {
+                entriesPanel.classList.remove('hidden');
+                entriesPanel.classList.add('flex');
+                resultsPanel.classList.add('hidden');
+                resultsPanel.classList.remove('flex');
+                tabEntriesBtn.classList.add('border-white', 'text-white');
+                tabEntriesBtn.classList.remove('border-transparent', 'text-gray-400');
+                tabResultsBtn.classList.remove('border-white', 'text-white');
+                tabResultsBtn.classList.add('border-transparent', 'text-gray-400');
+            } else {
+                resultsPanel.classList.remove('hidden');
+                resultsPanel.classList.add('flex');
+                entriesPanel.classList.add('hidden');
+                entriesPanel.classList.remove('flex');
+                tabResultsBtn.classList.add('border-white', 'text-white');
+                tabResultsBtn.classList.remove('border-transparent', 'text-gray-400');
+                tabEntriesBtn.classList.remove('border-white', 'text-white');
+                tabEntriesBtn.classList.add('border-transparent', 'text-gray-400');
+            }
+        }
+
+        // --- Event Listeners ---
+        canvas.addEventListener('click', spinWheel);
+        namesTextarea.addEventListener('input', parseEntriesFromTextarea);
+
+        tabEntriesBtn.addEventListener('click', () => showTab('entries'));
+        tabResultsBtn.addEventListener('click', () => showTab('results'));
+
+        shuffleBtn.addEventListener('click', () => {
+            if (rawEntries.length < 2) return;
+            const copy = [...rawEntries];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            writeEntriesToTextarea(copy);
+        });
+
+        sortBtn.addEventListener('click', () => {
+            if (rawEntries.length < 2) return;
+            const copy = [...rawEntries].sort((a, b) => a.trim().localeCompare(b.trim(), 'th'));
+            writeEntriesToTextarea(copy);
+        });
+
+        clearResultsBtn.addEventListener('click', () => {
+            results = [];
+            resultsCountBadge.textContent = '0';
+            renderResults();
+        });
+
+        modalCloseBtn.addEventListener('click', closeWinnerModal);
+
+        modalRemoveBtn.addEventListener('click', () => {
+            if (lastWinnerIndex >= 0 && lastWinnerIndex < rawEntries.length) {
+                const updated = [...rawEntries];
+                updated.splice(lastWinnerIndex, 1);
+                writeEntriesToTextarea(updated);
+            }
+            closeWinnerModal();
+        });
+
+        winnerModal.addEventListener('click', (e) => {
+            if (e.target === winnerModal) closeWinnerModal();
+        });
+
+        newWheelBtn.addEventListener('click', () => {
+            writeEntriesToTextarea([...DEFAULT_ENTRIES]);
+            currentRotation = 0;
+            drawWheel();
+            showToast('รีเซ็ตวงล้อเรียบร้อย');
+        });
+
+        const handleSave = () => showToast('บันทึกการเปลี่ยนแปลงแล้ว');
+        saveBtn.addEventListener('click', handleSave);
+        saveTextLink.addEventListener('click', handleSave);
+
+        shareBtn.addEventListener('click', () => {
+            const temp = document.createElement('input');
+            temp.value = window.location.href;
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showToast('คัดลอกลิงก์แล้ว');
+            } catch (e) {
+                showToast('ไม่สามารถคัดลอกลิงก์ได้');
+            }
+            document.body.removeChild(temp);
+        });
+
+        fullscreenBtn.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen?.().catch(() => {});
+            } else {
+                document.exitFullscreen?.().catch(() => {});
+            }
+        });
+
+        soundToggleBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+            showToast(soundEnabled ? 'เปิดเสียงแล้ว' : 'ปิดเสียงแล้ว');
+        });
+
+        window.addEventListener('resize', resizeWheelCanvas);
+
+        window.onload = function () {
+            writeEntriesToTextarea(DEFAULT_ENTRIES);
+            resizeWheelCanvas();
+        };
+    </script>
+</body>
+</html>
